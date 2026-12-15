@@ -30,3 +30,30 @@ public:
     // 更新玩家状态（每次玩家状态变化时调用）
     virtual void updatePlayerState(int currentHp, int maxHp, int level, int gold) = 0;
 };
+
+// ============================================
+// 默认导演系统：根据玩家状态和难度动态调整随机偏向
+// 实现位于 DirectorSystem.cpp
+// ============================================
+class DefaultDirectorSystem : public IDirectoSystem {
+private:
+    GameConfig config;
+    int playerHp;
+    int playerMaxHp;
+    int playerLevel;
+    int playerGold;
+
+    int randomInt(int min, int max) const;
+    float getHpRatio() const;
+
+public:
+    DefaultDirectorSystem();
+    void setConfig(const GameConfig& cfg);
+
+    int getRoomCount(int floorLevel) const override;
+    int rollEventType(int floorLevel) const override;
+    int getTreasureItemCount() const override;
+    float getMonsterStrengthModifier() const override;
+    float getMerchantPriceModifier() const override;
+    void updatePlayerState(int currentHp, int maxHp, int level, int gold) override;
+};

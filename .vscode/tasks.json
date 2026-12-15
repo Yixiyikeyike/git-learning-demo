@@ -1,0 +1,36 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "make: 编译全部源码",
+            "type": "shell",
+            "command": "make",
+            "args": [],
+            "windows": {
+                "command": "wsl",
+                "args": ["make"]
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": ["$gcc"],
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared",
+                "clear": true
+            }
+        },
+        {
+            "label": "make: 清理构建产物",
+            "type": "shell",
+            "command": "make",
+            "args": ["clean"],
+            "windows": {
+                "command": "wsl",
+                "args": ["make", "clean"]
+            },
+            "problemMatcher": []
+        }
+    ]
+}

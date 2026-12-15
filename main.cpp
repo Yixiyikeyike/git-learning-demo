@@ -6,13 +6,17 @@
 #include <iostream>
 #include <cstdlib>
 #include <ctime>
+
+#ifdef _WIN32
 #include <windows.h>  // Windows API，用于设置UTF-8编码
+#endif
 
 // 项目头文件
 #include "GameConfig.h"
 #include "DirectorSystem.h"
 #include "DungeonMap.h"
 #include "MapGenerator.h"
+#include "RandomMapGenerator.h"
 
 // ==========================================
 //  简易命令行交互
@@ -21,6 +25,16 @@ void printHeader() {
     std::cout << "╔════════════════════════════════════╗\n";
     std::cout << "║     简易地牢探险 v0.1 (STL 演示版)    ║\n";
     std::cout << "╚════════════════════════════════════╝\n\n";
+}
+
+// 清屏：Windows 用 cls，Linux/WSL 用 clear
+void clearScreen() {
+#ifdef _WIN32
+    int result = system("cls");
+#else
+    int result = system("clear");
+#endif
+    (void)result;  // 清屏失败不影响游戏继续运行
 }
 
 void printGameInfo(const GameConfig& config, int floorLevel, int roomId) {
@@ -52,9 +66,11 @@ void simulatePlayerDamage(GameConfig& config, int damage) {
 //  主函数
 // ==========================================
 int main() {
+#ifdef _WIN32
     // 设置控制台UTF-8编码（解决中文乱码）
     SetConsoleOutputCP(65001);
     SetConsoleCP(65001);
+#endif
 
     // 初始化随机种子
     srand(static_cast<unsigned int>(time(nullptr)));
@@ -97,8 +113,8 @@ int main() {
         // 简单的主循环：显示地图，等待用户输入
         bool inFloor = true;
         while (inFloor) {
-            // 清屏（Windows）
-            system("cls");
+            // 清屏
+            clearScreen();
 
             printHeader();
             printGameInfo(config, currentFloor, currentRoomId);
@@ -202,6 +218,7 @@ int main() {
                     case DOWN: ny++; break;
                     case LEFT: nx--; break;
                     case RIGHT: nx++; break;
+                    default: break;
                 }
 
                 // 查找目标房间ID
