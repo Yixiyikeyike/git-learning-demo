@@ -84,6 +84,8 @@ public:
     Room* addRoom(int id, int x, int y);
     Room* getRoom(int id);
     const Room* getRoom(int id) const;
+    Room* getRoomAt(int x, int y);
+    const Room* getRoomAt(int x, int y) const;
     int getRoomCount() const { return static_cast<int>(rooms.size()); }
     
     void setStartRoom(int id) { startRoomId = id; }
@@ -96,7 +98,4 @@ public:
 
     // 验证所有房间是否可达（BFS）
     bool isAllReachable() const;
-
-    // 字符画渲染（简化版）
-    void render(int currentRoomId) const;
 };

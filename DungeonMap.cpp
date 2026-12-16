@@ -1,6 +1,4 @@
 #include "DungeonMap.h"
-#include <iostream>
-#include <algorithm>
 
 Room* DungeonMap::addRoom(int id, int x, int y) {
     Room* room = new Room();
@@ -20,6 +18,20 @@ Room* DungeonMap::getRoom(int id) {
 const Room* DungeonMap::getRoom(int id) const {
     if (id >= 0 && id < static_cast<int>(rooms.size()))
         return rooms[id];
+    return nullptr;
+}
+
+Room* DungeonMap::getRoomAt(int x, int y) {
+    for (Room* room : rooms) {
+        if (room && room->x == x && room->y == y) return room;
+    }
+    return nullptr;
+}
+
+const Room* DungeonMap::getRoomAt(int x, int y) const {
+    for (const Room* room : rooms) {
+        if (room && room->x == x && room->y == y) return room;
+    }
     return nullptr;
 }
 
@@ -71,47 +83,4 @@ bool DungeonMap::isAllReachable() const {
     }
 
     return visited.size() == rooms.size();
-}
-
-void DungeonMap::render(int currentRoomId) const {
-    // 找到地图边界
-    int minX = 999, maxX = -999, minY = 999, maxY = -999;
-    for (const auto* room : rooms) {
-        minX = std::min(minX, room->x);
-        maxX = std::max(maxX, room->x);
-        minY = std::min(minY, room->y);
-        maxY = std::max(maxY, room->y);
-    }
-
-    // 简单字符画渲染
-    std::cout << "\n╔══ 第 " << floorLevel << " 层地图 ══╗\n";
-    for (int y = minY; y <= maxY; ++y) {
-        for (int x = minX; x <= maxX; ++x) {
-            bool found = false;
-            for (const auto* room : rooms) {
-                if (room->x == x && room->y == y) {
-                    if (room->id == currentRoomId) {
-                        std::cout << "[@]";  // 玩家位置
-                    } else if (room->id == stairsRoomId) {
-                        std::cout << "[>]";  // 楼梯
-                    } else {
-                        // 根据事件类型显示不同字符
-                        switch (room->eventType) {
-                            case RoomEventType::COMBAT:   std::cout << "[M]"; break;
-                            case RoomEventType::TREASURE: std::cout << "[$]"; break;
-                            case RoomEventType::MERCHANT: std::cout << "[$]"; break;
-                            case RoomEventType::BOSS:     std::cout << "[B]"; break;
-                            default:                      std::cout << "[.]"; break;
-                        }
-                    }
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) std::cout << "   ";
-        }
-        std::cout << "\n";
-    }
-    std::cout << "╚══════════════════╝\n";
-    std::cout << "  @ = 你  M = 怪物  $ = 宝箱/商人  > = 楼梯  B = Boss\n";
 }
