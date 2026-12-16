@@ -19,6 +19,11 @@
 #include "RandomMapGenerator.h"
 #include "FogOfWar.h"
 #include "AsciiMapRenderer.h"
+#include "CombatSystem.h"
+#include "CombatantFactory.h"
+#include "CombatEntity.h"
+#include "PlayerState.h"
+#include "Random.h"
 
 // ==========================================
 //  简易命令行交互
@@ -39,7 +44,11 @@ void clearScreen() {
     (void)result;  // 清屏失败不影响游戏继续运行
 }
 
-void printGameInfo(const GameConfig& config, int floorLevel, int roomId) {
+void printGameInfo(const GameConfig& config, const PlayerState& player,
+                   int floorLevel, int roomId) {
+    const CombatEntity& actor = player.getActor();
+    const CombatPanel& panel = actor.getPanel();
+
     std::cout << "┌─ 状态 ─────────────────────────────┐\n";
     std::cout << "│ 层数: " << floorLevel 
               << "  房间: " << roomId 
@@ -52,16 +61,22 @@ void printGameInfo(const GameConfig& config, int floorLevel, int roomId) {
         case Difficulty::NIGHTMARE: std::cout << "噩梦"; break;
     }
     
-    std::cout << "\n│ HP: " << config.playerCurrentHp 
-              << "/" << config.playerMaxHp
-              << "  等级: " << config.playerLevel
+    std::cout << "\n│ HP: " << panel.currentHp << "/" << panel.maxHp
+              << "  MP: " << panel.currentMp << "/" << panel.maxMp
+              << "  等级: " << actor.getLevel()
+              << "\n│ 金币: " << player.getGold()
+              << "  物品: " << player.getTotalItemCount()
+              << "  攻击: " << panel.attack
+              << "  护甲: " << panel.armor
               << "\n└────────────────────────────────────┘\n";
 }
 
-// 模拟玩家状态变化（演示导演系统效果）
-void simulatePlayerDamage(GameConfig& config, int damage) {
-    config.playerCurrentHp -= damage;
-    if (config.playerCurrentHp < 0) config.playerCurrentHp = 0;
+// 把战斗实体的最新状态同步给导演系统
+void syncDirector(DefaultDirectorSystem& director, const PlayerState& player) {
+    const CombatEntity& actor = player.getActor();
+    const CombatPanel& panel = actor.getPanel();
+    director.updatePlayerState(panel.currentHp, panel.maxHp,
+                               actor.getLevel(), player.getGold());
 }
 
 // ==========================================
@@ -82,19 +97,17 @@ int main() {
     // ---- 1. 初始化游戏配置 ----
     GameConfig config;
     config.difficulty = Difficulty::NORMAL;
-    config.playerCurrentHp = 100;
-    config.playerMaxHp = 100;
     config.playerLevel = 1;
 
-    // ---- 2. 创建导演系统 ----
+    // ---- 2. 创建玩家实体与战斗系统 ----
+    PlayerState player(CombatantFactory::createPlayer(config.playerLevel));
+    Random random;
+
     DefaultDirectorSystem director;
     director.setConfig(config);
-    director.updatePlayerState(
-        config.playerCurrentHp, 
-        config.playerMaxHp, 
-        config.playerLevel, 
-        0  // 初始金币
-    );
+    syncDirector(director, player);
+    CombatSystem combatSystem(director, random, SkillCatalog::builtin(),
+                              std::cin, std::cout);
 
     // ---- 3. 创建地图生成器 ----
     RandomMapGenerator generator;
@@ -121,7 +134,7 @@ int main() {
             clearScreen();
 
             printHeader();
-            printGameInfo(config, currentFloor, currentRoomId);
+            printGameInfo(config, player, currentFloor, currentRoomId);
             
             // 渲染地图（传入迷雾状态）
             AsciiMapRenderer::render(std::cout, *map, fog, currentRoomId);
@@ -129,28 +142,32 @@ int main() {
             // 显示当前房间信息
             Room* currentRoom = map->getRoom(currentRoomId);
             std::cout << "\n【当前房间】\n";
-            switch (currentRoom->eventType) {
-                case RoomEventType::NONE:
-                    std::cout << "  这是一个空房间。\n";
-                    break;
-                case RoomEventType::COMBAT:
-                    std::cout << "  ⚔️  这里有一只怪物！准备战斗！\n";
-                    break;
-                case RoomEventType::TREASURE:
-                    std::cout << "  💰 你发现了一个宝箱！\n";
-                    break;
-                case RoomEventType::MERCHANT:
-                    std::cout << "  🛒 这里有一个商人。\n";
-                    break;
-                case RoomEventType::PUZZLE:
-                    std::cout << "  🧩 这里有一个谜题需要解开。\n";
-                    break;
-                case RoomEventType::BOSS:
-                    std::cout << "  💀 强大的精英怪出现了！\n";
-                    break;
-                case RoomEventType::STAIRS:
-                    std::cout << "  🪜 你找到了通往下一层的楼梯！\n";
-                    break;
+            if (currentRoom->eventResolved) {
+                std::cout << "  这个房间的事件已经解决。\n";
+            } else {
+                switch (currentRoom->eventType) {
+                    case RoomEventType::NONE:
+                        std::cout << "  这是一个空房间。\n";
+                        break;
+                    case RoomEventType::COMBAT:
+                        std::cout << "  ⚔️  这里有一只怪物！准备战斗！\n";
+                        break;
+                    case RoomEventType::TREASURE:
+                        std::cout << "  💰 你发现了一个宝箱！\n";
+                        break;
+                    case RoomEventType::MERCHANT:
+                        std::cout << "  🛒 这里有一个商人。\n";
+                        break;
+                    case RoomEventType::PUZZLE:
+                        std::cout << "  🧩 这里有一个谜题需要解开。\n";
+                        break;
+                    case RoomEventType::BOSS:
+                        std::cout << "  💀 强大的精英怪出现了！\n";
+                        break;
+                    case RoomEventType::STAIRS:
+                        std::cout << "  🪜 你找到了通往下一层的楼梯！\n";
+                        break;
+                }
             }
 
             // 显示可走方向
@@ -233,21 +250,22 @@ int main() {
                     currentRoomId = targetRoomId;
                     fog.onPlayerEnterRoom(currentRoomId);
 
-                    // 模拟进入房间的事件
+                    // 进入房间后触发事件
                     Room* newRoom = map->getRoom(currentRoomId);
-                    if (newRoom->eventType == RoomEventType::COMBAT) {
-                        // 模拟战斗伤害
-                        int damage = 10 + rand() % 15;
-                        simulatePlayerDamage(config, damage);
-                        director.updatePlayerState(
-                            config.playerCurrentHp,
-                            config.playerMaxHp,
-                            config.playerLevel,
-                            0
-                        );
-                        std::cout << "\n⚔️  战斗！你受到了 " << damage << " 点伤害！\n";
-                        std::cout << "按回车继续...";
-                        std::cin.get();
+                    if (newRoom->eventType == RoomEventType::COMBAT &&
+                        !newRoom->eventResolved) {
+                        const BattleOutcome outcome =
+                            combatSystem.runEncounter(player, currentFloor);
+                        syncDirector(director, player);
+
+                        if (outcome == BattleOutcome::PLAYER_VICTORY) {
+                            newRoom->eventResolved = true;
+                        } else if (outcome == BattleOutcome::PLAYER_DEFEAT) {
+                            running = false;
+                            inFloor = false;
+                            delete map;
+                            continue;
+                        }
                     } else if (newRoom->eventType == RoomEventType::TREASURE) {
                         // 导演系统决定宝箱内容
                         int itemCount = director.getTreasureItemCount();

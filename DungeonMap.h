@@ -32,8 +32,10 @@ struct Room {
     RoomEventType eventType;
     bool exits[DIR_COUNT];        // 四个方向是否连通
     bool visited;                 // 寻路/遍历标记
+    bool eventResolved;           // 房间事件是否已解决（如战斗胜利）
 
-    Room() : id(0), x(0), y(0), eventType(RoomEventType::NONE), visited(false) {
+    Room() : id(0), x(0), y(0), eventType(RoomEventType::NONE),
+             visited(false), eventResolved(false) {
         for (int i = 0; i < DIR_COUNT; ++i) exits[i] = false;
     }
 
