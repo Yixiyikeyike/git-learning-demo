@@ -17,6 +17,8 @@
 #include "DungeonMap.h"
 #include "MapGenerator.h"
 #include "RandomMapGenerator.h"
+#include "FogOfWar.h"
+#include "AsciiMapRenderer.h"
 
 // ==========================================
 //  简易命令行交互
@@ -107,8 +109,10 @@ int main() {
         // 生成当前层地图
         DungeonMap* map = generator.generate(currentFloor, &director);
 
-        // 进入房间（从起点开始）
+        // 进入房间（从起点开始），只有进入过的房间才会显形
         int currentRoomId = map->getStartRoomId();
+        FogOfWar fog(*map);
+        fog.onPlayerEnterRoom(currentRoomId);
 
         // 简单的主循环：显示地图，等待用户输入
         bool inFloor = true;
@@ -119,8 +123,8 @@ int main() {
             printHeader();
             printGameInfo(config, currentFloor, currentRoomId);
             
-            // 渲染地图
-            map->render(currentRoomId);
+            // 渲染地图（传入迷雾状态）
+            AsciiMapRenderer::render(std::cout, *map, fog, currentRoomId);
 
             // 显示当前房间信息
             Room* currentRoom = map->getRoom(currentRoomId);
@@ -222,18 +226,12 @@ int main() {
                 }
 
                 // 查找目标房间ID
-                int targetRoomId = -1;
-                int roomCount = map->getRoomCount();
-                for (int i = 0; i < roomCount; ++i) {
-                    Room* r = map->getRoom(i);
-                    if (r && r->x == nx && r->y == ny) {
-                        targetRoomId = i;
-                        break;
-                    }
-                }
+                Room* targetRoom = map->getRoomAt(nx, ny);
+                int targetRoomId = targetRoom ? targetRoom->id : -1;
 
                 if (targetRoomId >= 0) {
                     currentRoomId = targetRoomId;
+                    fog.onPlayerEnterRoom(currentRoomId);
 
                     // 模拟进入房间的事件
                     Room* newRoom = map->getRoom(currentRoomId);

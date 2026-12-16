@@ -25,8 +25,12 @@ endif
 MKDIR_P = mkdir -p "$(1)"
 RMDIR   = rm -rf "$(1)"
 
-# 扫描当前目录所有 .cpp，自动生成对应的 .o 文件
-SOURCES := $(wildcard *.cpp)
+# 迷雾与字符画渲染模块（显式登记，确保包含在构建中）
+MAP_MODULES := FogOfWar.cpp AsciiMapRenderer.cpp
+
+# 扫描当前目录所有 .cpp（并合并上面显式登记的模块，sort 负责去重），
+# 自动生成对应的 .o 文件
+SOURCES := $(sort $(wildcard *.cpp) $(MAP_MODULES))
 OBJECTS := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SOURCES))
 DEPS    := $(OBJECTS:.o=.d)
 TARGET  := $(OUT_DIR)/main$(EXE)
