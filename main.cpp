@@ -113,12 +113,12 @@ int main() {
     RandomMapGenerator generator;
 
     // ---- 4. 生成并展示多层地图 ----
+    // 地图不设层数上限，玩家可以一直向下探索，直到输入 Q 退出
     int currentFloor = 1;
-    const int MAX_FLOOR = 3;  // 演示3层
 
     bool running = true;
 
-    while (running && currentFloor <= MAX_FLOOR) {
+    while (running) {
         // 生成当前层地图
         DungeonMap* map = generator.generate(currentFloor, &director);
 
@@ -209,10 +209,6 @@ int main() {
                         currentFloor++;
                         inFloor = false;
                         delete map;  // 释放当前层地图
-                        if (currentFloor > MAX_FLOOR) {
-                            std::cout << "\n🎉 恭喜！你完成了所有层数的探险！\n";
-                            running = false;
-                        }
                         continue;
                     } else {
                         std::cout << "  这里没有楼梯！\n";

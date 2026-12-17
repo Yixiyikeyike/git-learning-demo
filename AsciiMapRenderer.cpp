@@ -29,8 +29,9 @@ char AsciiMapRenderer::roomSymbol(const DungeonMap& map, const Room& room,
 
 void AsciiMapRenderer::render(std::ostream& out, const DungeonMap& map,
                               const FogOfWar& fog, int currentRoomId) {
-    // 先用已显形的房间计算显示边界，避免暴露整层地图的大小；
-    // 稍后会把当前房间的出口方向也纳入边界，用来绘制通向迷雾的通道。
+    // 先用已显形的房间计算显示边界，避免暴露整层地图的大小。
+    // 已显形房间通向迷雾的出口也会扩展边界，让通道能完整画出来，
+    // 而对面尚未探索的房间本身仍以空白表示。
     bool anyRevealed = false;
     int minX = 0, maxX = 0, minY = 0, maxY = 0;
     const int roomCount = map.getRoomCount();
@@ -57,18 +58,19 @@ void AsciiMapRenderer::render(std::ostream& out, const DungeonMap& map,
         return;
     }
 
-    // 当前房间的出口无论对面是否已探索都必须显示。
-    // 如果出口通向显示边界之外，就把相邻的一格也纳入边界，
-    // 这样通道才能完整地画出来，而对面房间仍以空白表示（迷雾）。
-    const Room* current = map.getRoom(currentRoomId);
-    if (current) {
-        const int dx[DIR_COUNT] = {0, 0, -1, 1};
-        const int dy[DIR_COUNT] = {-1, 1, 0, 0};
-        for (int dir = 0; dir < DIR_COUNT; ++dir) {
-            if (!current->hasExit(static_cast<Direction>(dir))) continue;
+    // 所有已显形房间的出口都要显示。即使对面房间尚未探索，也把相邻的
+    // 一格纳入边界，使通道能完整延伸到迷雾中；对面房间仍以空白表示。
+    const int dx[DIR_COUNT] = {0, 0, -1, 1};
+    const int dy[DIR_COUNT] = {-1, 1, 0, 0};
+    for (int id = 0; id < roomCount; ++id) {
+        const Room* room = map.getRoom(id);
+        if (!room || !fog.isRoomRevealed(room->id)) continue;
 
-            const int nx = current->x + dx[dir];
-            const int ny = current->y + dy[dir];
+        for (int dir = 0; dir < DIR_COUNT; ++dir) {
+            if (!room->hasExit(static_cast<Direction>(dir))) continue;
+
+            const int nx = room->x + dx[dir];
+            const int ny = room->y + dy[dir];
             if (!map.getRoomAt(nx, ny)) continue;
 
             minX = std::min(minX, nx);
@@ -78,23 +80,16 @@ void AsciiMapRenderer::render(std::ostream& out, const DungeonMap& map,
         }
     }
 
-    // 根据两端房间的迷雾状态决定是否绘制通道：
-    //   - 当前房间的出口始终显示，对面可以在迷雾中；
-    //   - 其他通道只有在两端房间都已显形时才显示。
+    // 只要通道至少一端的房间已显形，就绘制该端确认存在的出口，
+    // 即使另一端仍在迷雾中；两端都未显形时不绘制。
     auto connectionVisible = [&](const Room* from, const Room* to,
                                  Direction dir) -> bool {
         if (!from || !to) return false;
 
         const Direction opposite = Room::opposite(dir);
-        const bool fromExit = from->hasExit(dir);
-        const bool toExit = to->hasExit(opposite);
-        if (!fromExit && !toExit) return false;
-
-        if (from->id == currentRoomId) return fromExit;
-        if (to->id == currentRoomId) return toExit;
-
-        return fromExit && toExit &&
-               fog.isRoomRevealed(from->id) && fog.isRoomRevealed(to->id);
+        if (fog.isRoomRevealed(from->id) && from->hasExit(dir)) return true;
+        if (fog.isRoomRevealed(to->id) && to->hasExit(opposite)) return true;
+        return false;
     };
 
     for (int y = minY; y <= maxY; ++y) {
@@ -129,5 +124,5 @@ void AsciiMapRenderer::render(std::ostream& out, const DungeonMap& map,
     out << "╚════════════════════════════════════╝\n";
     out << "  @ = 你   . = 空房间   M = 怪物   $ = 宝箱   S = 商人\n";
     out << "  ? = 谜题   B = Boss   > = 楼梯\n";
-    out << "  ─│ = 通道（当前房间的出口始终显示，即使通向迷雾）\n";
+    out << "  ─│ = 通道（已探索房间通向迷雾的出口也会显示）\n";
 }
