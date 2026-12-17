@@ -6,6 +6,8 @@
 #include <iostream>
 #include <cstdlib>
 #include <ctime>
+#include <string>
+#include <vector>
 
 #ifdef _WIN32
 #include <windows.h>  // Windows API，用于设置UTF-8编码
@@ -24,6 +26,7 @@
 #include "CombatEntity.h"
 #include "PlayerState.h"
 #include "Random.h"
+#include "CheatSystem.h"
 
 // ==========================================
 //  简易命令行交互
@@ -68,7 +71,18 @@ void printGameInfo(const GameConfig& config, const PlayerState& player,
               << "  物品: " << player.getTotalItemCount()
               << "  攻击: " << panel.attack
               << "  护甲: " << panel.armor
-              << "\n└────────────────────────────────────┘\n";
+              << "\n│ 状态: ";
+
+    const std::vector<std::string> statusNames = actor.getStatusNames();
+    if (statusNames.empty()) {
+        std::cout << "无";
+    } else {
+        for (std::size_t i = 0; i < statusNames.size(); ++i) {
+            if (i > 0) std::cout << "、";
+            std::cout << statusNames[i];
+        }
+    }
+    std::cout << "\n└────────────────────────────────────┘\n";
 }
 
 // 把战斗实体的最新状态同步给导演系统
@@ -102,6 +116,7 @@ int main() {
     // ---- 2. 创建玩家实体与战斗系统 ----
     PlayerState player(CombatantFactory::createPlayer(config.playerLevel));
     Random random;
+    CheatSystem cheatSystem;
 
     DefaultDirectorSystem director;
     director.setConfig(config);
@@ -178,10 +193,25 @@ int main() {
             if (currentRoom->hasExit(RIGHT)) std::cout << "[D]右 ";
             std::cout << "\n";
 
-            // 获取用户输入
-            std::cout << "\n请输入指令 (WASD移动 / N下一层 / Q退出): ";
-            char input;
-            std::cin >> input;
+            // 获取用户输入（支持多字符作弊码）
+            std::cout << "\n请输入指令 (WASD移动 / N下一层 / Q退出 / 作弊: "
+                      << CheatSystem::commandHint() << "): ";
+            std::string command;
+            if (!(std::cin >> command)) {
+                std::cout << "\n输入已结束，退出游戏。\n";
+                running = false;
+                inFloor = false;
+                delete map;
+                break;
+            }
+
+            // 作弊码优先处理，被识别后不进入正常移动逻辑
+            if (cheatSystem.handleCommand(command, player, std::cout)) {
+                syncDirector(director, player);
+                continue;
+            }
+
+            const char input = command.size() == 1 ? command[0] : '\0';
 
             // 处理输入
             Direction moveDir;

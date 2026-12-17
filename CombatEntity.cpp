@@ -20,19 +20,51 @@ void CombatEntity::recalculateStats(bool restore) {
     attributes = growth ? growth->calculate(level) : PrimaryAttributes{};
     derived = statCalculator ? statCalculator->calculate(attributes) : DerivedStats{};
 
-    panel.maxHp = derived.maxHp;
-    panel.maxMp = derived.maxMp;
-    panel.armor = derived.armor;
-    panel.magicResistance = derived.magicResistance;
-    panel.attack = derived.attack;
-    panel.magicAttack = derived.magicAttack;
+    StatModifier statusModifier;
+    for (const std::unique_ptr<StatusEffect>& status : statuses) {
+        if (!status) continue;
+
+        const StatModifier delta = status->getModifier(*this);
+        statusModifier.maxHp += delta.maxHp;
+        statusModifier.maxMp += delta.maxMp;
+        statusModifier.armor += delta.armor;
+        statusModifier.magicResistance += delta.magicResistance;
+        statusModifier.attack += delta.attack;
+        statusModifier.magicAttack += delta.magicAttack;
+    }
+
+    const int oldMaxHp = panel.maxHp;
+    const int oldMaxMp = panel.maxMp;
+
+    panel.maxHp = derived.maxHp + statusModifier.maxHp;
+    panel.maxMp = derived.maxMp + statusModifier.maxMp;
+    panel.armor = derived.armor + statusModifier.armor;
+    panel.magicResistance = derived.magicResistance + statusModifier.magicResistance;
+    panel.attack = derived.attack + statusModifier.attack;
+    panel.magicAttack = derived.magicAttack + statusModifier.magicAttack;
 
     if (restore) {
         panel.currentHp = panel.maxHp;
         panel.currentMp = panel.maxMp;
     } else {
-        panel.currentHp = std::min(panel.currentHp, panel.maxHp);
-        panel.currentMp = std::min(panel.currentMp, panel.maxMp);
+        // 状态带来的上限提升同时补入当前值；上限下降时只做钳制，避免状态结束直接致死
+        if (panel.maxHp > oldMaxHp) {
+            const long long increased =
+                static_cast<long long>(panel.currentHp) + (panel.maxHp - oldMaxHp);
+            panel.currentHp = static_cast<int>(
+                std::min<long long>(panel.maxHp, increased));
+        } else {
+            panel.currentHp = std::min(panel.currentHp, panel.maxHp);
+        }
+
+        if (panel.maxMp > oldMaxMp) {
+            const long long increased =
+                static_cast<long long>(panel.currentMp) + (panel.maxMp - oldMaxMp);
+            panel.currentMp = static_cast<int>(
+                std::min<long long>(panel.maxMp, increased));
+        } else {
+            panel.currentMp = std::min(panel.currentMp, panel.maxMp);
+        }
     }
 }
 
@@ -96,4 +128,42 @@ bool CombatEntity::learnSkill(const std::string& skillId) {
 
 bool CombatEntity::knowsSkill(const std::string& skillId) const {
     return std::find(skillIds.begin(), skillIds.end(), skillId) != skillIds.end();
+}
+
+bool CombatEntity::addStatus(std::unique_ptr<StatusEffect> status) {
+    if (!status) return false;
+
+    const std::string statusId = status->getId();
+    if (statusId.empty() || hasStatus(statusId)) return false;
+
+    statuses.push_back(std::move(status));
+    recalculateStats(false);
+    return true;
+}
+
+bool CombatEntity::removeStatus(const std::string& statusId) {
+    for (auto it = statuses.begin(); it != statuses.end(); ++it) {
+        if (*it && (*it)->getId() == statusId) {
+            statuses.erase(it);
+            recalculateStats(false);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool CombatEntity::hasStatus(const std::string& statusId) const {
+    for (const std::unique_ptr<StatusEffect>& status : statuses) {
+        if (status && status->getId() == statusId) return true;
+    }
+    return false;
+}
+
+std::vector<std::string> CombatEntity::getStatusNames() const {
+    std::vector<std::string> names;
+    names.reserve(statuses.size());
+    for (const std::unique_ptr<StatusEffect>& status : statuses) {
+        if (status) names.push_back(status->getName());
+    }
+    return names;
 }
