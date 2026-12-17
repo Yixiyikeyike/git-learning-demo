@@ -50,6 +50,11 @@ DungeonMap* RandomMapGenerator::generate(int floorLevel, IDirectoSystem* directo
             std::advance(it, rand() % occupied.size());
             cx = it->first;
             cy = it->second;
+            // 新房间要连接的是新坐标所在的房间，而不是上一次生成的位置
+            Room* cursorRoom = map->getRoomAt(cx, cy);
+            if (cursorRoom) {
+                lastRoomId = cursorRoom->id;
+            }
             failCount = 0;
         }
 
