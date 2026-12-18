@@ -18,12 +18,13 @@ int scaleValue(int value, float multiplier) {
 }
 }  // namespace
 
-std::unique_ptr<CombatEntity> CombatantFactory::createPlayer(int level) {
+std::unique_ptr<CombatEntity> CombatantFactory::createPlayer(
+    int level, const std::string& name) {
     PrimaryAttributes base{3, 2, 3};
     PrimaryAttributes growth{2, 1, 1};
 
     return std::make_unique<CombatEntity>(
-        "冒险者", Team::PLAYER, level,
+        name, Team::PLAYER, level,
         std::make_unique<LinearAttributeGrowth>(base, growth));
 }
 

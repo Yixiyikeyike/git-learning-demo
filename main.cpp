@@ -8,6 +8,7 @@
 #include <ctime>
 #include <cerrno>
 #include <climits>
+#include <memory>
 #include <string>
 
 #ifdef _WIN32
@@ -27,6 +28,10 @@
 #include "CombatEntity.h"
 #include "PlayerState.h"
 #include "Random.h"
+#include "CharacterSystem.h"
+#include "Page.h"
+#include "PageApplication.h"
+#include "TextUi.h"
 
 namespace {
 
@@ -55,23 +60,6 @@ void printUsage(const char* program) {
 // ==========================================
 //  简易命令行交互
 // ==========================================
-void printHeader(unsigned int seed) {
-    std::cout << "╔════════════════════════════════════╗\n";
-    std::cout << "║     简易地牢探险 v0.1 (STL 演示版)    ║\n";
-    std::cout << "╚════════════════════════════════════╝\n";
-    std::cout << "  当前种子: " << seed << "\n\n";
-}
-
-// 清屏：Windows 用 cls，Linux/WSL 用 clear
-void clearScreen() {
-#ifdef _WIN32
-    int result = system("cls");
-#else
-    int result = system("clear");
-#endif
-    (void)result;  // 清屏失败不影响游戏继续运行
-}
-
 void printGameInfo(const GameConfig& config, const PlayerState& player,
                    int floorLevel, int roomId) {
     const CombatEntity& actor = player.getActor();
@@ -141,17 +129,31 @@ int main(int argc, char** argv) {
         }
     }
 
-    // 整个游戏唯一的随机源：地图、导演、战斗、掉落和敌方 AI 都共享它
+    // 先进入页面流程：主菜单 -> 进入地牢 -> 新游戏 -> 角色选择 -> 角色面板
+    CharacterSystem characterSystem;
+    PageApplication pages(std::cin, std::cout, seed, characterSystem);
+    pages.run(PageId::MainMenu);
+
+    if (!pages.gameRequested()) {
+        return 0;
+    }
+
+    std::unique_ptr<PlayerState> selectedPlayer = pages.takeSelectedPlayer();
+    if (!selectedPlayer) {
+        return 0;
+    }
+
+    // 整个游戏唯一的随机源：地图、导演、战斗、掉落和敌方 AI 都共享它。
+    // 它在页面流程结束后才创建，页面导航不会消耗游戏随机序列。
     Random random(seed);
-    printHeader(random.getSeed());
 
     // ---- 1. 初始化游戏配置 ----
     GameConfig config;
     config.difficulty = Difficulty::NORMAL;
-    config.playerLevel = 1;
+    config.playerLevel = selectedPlayer->getActor().getLevel();
 
     // ---- 2. 创建玩家实体与战斗系统 ----
-    PlayerState player(CombatantFactory::createPlayer(config.playerLevel));
+    PlayerState& player = *selectedPlayer;
 
     DefaultDirectorSystem director(random);
     director.setConfig(config);
@@ -181,9 +183,9 @@ int main(int argc, char** argv) {
         bool inFloor = true;
         while (inFloor) {
             // 清屏
-            clearScreen();
+            TextUi::clearScreen();
 
-            printHeader(random.getSeed());
+            TextUi::printHeader(std::cout, random.getSeed());
             printGameInfo(config, player, currentFloor, currentRoomId);
             
             // 渲染地图（传入迷雾状态）
