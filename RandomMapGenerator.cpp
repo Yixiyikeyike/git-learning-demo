@@ -9,10 +9,14 @@
 // ==========================================
 
 #include "RandomMapGenerator.h"
+#include "Random.h"
 #include <cstdlib>
 #include <set>
 #include <algorithm>
 #include <iostream>
+
+RandomMapGenerator::RandomMapGenerator(Random& randomSource)
+    : random(randomSource) {}
 
 std::string RandomMapGenerator::getName() const {
     return "RandomWalkGenerator";
@@ -47,7 +51,7 @@ DungeonMap* RandomMapGenerator::generate(int floorLevel, IDirectoSystem* directo
         if (failCount > 50) {
             // 随机找一个已占用的坐标作为新的漫步起点
             auto it = occupied.begin();
-            std::advance(it, rand() % occupied.size());
+            std::advance(it, random.nextInt(0, static_cast<int>(occupied.size()) - 1));
             cx = it->first;
             cy = it->second;
             // 新房间要连接的是新坐标所在的房间，而不是上一次生成的位置
@@ -59,7 +63,7 @@ DungeonMap* RandomMapGenerator::generate(int floorLevel, IDirectoSystem* directo
         }
 
         // 随机选择一个方向
-        int dir = rand() % 4;
+        int dir = random.nextInt(0, 3);
         int nx = cx, ny = cy;
 
         switch (dir) {
@@ -161,7 +165,7 @@ void RandomMapGenerator::tryExtraConnections(DungeonMap* map, int roomId, int x,
         if (current->hasExit(static_cast<Direction>(dir))) continue;
 
         // 30%概率额外连通（形成环路）
-        if (rand() % 100 < 30) {
+        if (random.chance(30)) {
             map->connectRooms(roomId, neighbor->id, static_cast<Direction>(dir));
         }
     }

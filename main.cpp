@@ -6,6 +6,9 @@
 #include <iostream>
 #include <cstdlib>
 #include <ctime>
+#include <cerrno>
+#include <climits>
+#include <string>
 
 #ifdef _WIN32
 #include <windows.h>  // Windows API，用于设置UTF-8编码
@@ -25,13 +28,38 @@
 #include "PlayerState.h"
 #include "Random.h"
 
+namespace {
+
+bool parseSeedValue(const char* text, unsigned int& seed) {
+    if (!text || *text == '\0' || *text == '-') return false;
+
+    errno = 0;
+    char* end = nullptr;
+    const unsigned long value = std::strtoul(text, &end, 10);
+    if (errno != 0 || end == text || *end != '\0' ||
+        value > static_cast<unsigned long>(UINT_MAX)) {
+        return false;
+    }
+
+    seed = static_cast<unsigned int>(value);
+    return true;
+}
+
+void printUsage(const char* program) {
+    std::cerr << "用法: " << program << " [--seed <无符号整数>]\n"
+              << "未指定 --seed 时使用当前时间戳作为随机种子。\n";
+}
+
+}  // namespace
+
 // ==========================================
 //  简易命令行交互
 // ==========================================
-void printHeader() {
+void printHeader(unsigned int seed) {
     std::cout << "╔════════════════════════════════════╗\n";
     std::cout << "║     简易地牢探险 v0.1 (STL 演示版)    ║\n";
-    std::cout << "╚════════════════════════════════════╝\n\n";
+    std::cout << "╚════════════════════════════════════╝\n";
+    std::cout << "  当前种子: " << seed << "\n\n";
 }
 
 // 清屏：Windows 用 cls，Linux/WSL 用 clear
@@ -82,17 +110,40 @@ void syncDirector(DefaultDirectorSystem& director, const PlayerState& player) {
 // ==========================================
 //  主函数
 // ==========================================
-int main() {
+int main(int argc, char** argv) {
 #ifdef _WIN32
     // 设置控制台UTF-8编码（解决中文乱码）
     SetConsoleOutputCP(65001);
     SetConsoleCP(65001);
 #endif
 
-    // 初始化随机种子
-    srand(static_cast<unsigned int>(time(nullptr)));
+    // 默认使用当前时间戳作为种子，也支持 --seed <数字> 指定种子
+    unsigned int seed = static_cast<unsigned int>(std::time(nullptr));
+    for (int i = 1; i < argc; ++i) {
+        const std::string argument = argv[i];
+        if (argument == "--seed" || argument == "-s") {
+            if (i + 1 >= argc || !parseSeedValue(argv[i + 1], seed)) {
+                printUsage(argv[0]);
+                return 1;
+            }
+            ++i;
+        } else if (argument.rfind("--seed=", 0) == 0) {
+            if (!parseSeedValue(argument.c_str() + 7, seed)) {
+                printUsage(argv[0]);
+                return 1;
+            }
+        } else if (argument == "--help" || argument == "-h") {
+            printUsage(argv[0]);
+            return 0;
+        } else {
+            printUsage(argv[0]);
+            return 1;
+        }
+    }
 
-    printHeader();
+    // 整个游戏唯一的随机源：地图、导演、战斗、掉落和敌方 AI 都共享它
+    Random random(seed);
+    printHeader(random.getSeed());
 
     // ---- 1. 初始化游戏配置 ----
     GameConfig config;
@@ -101,16 +152,15 @@ int main() {
 
     // ---- 2. 创建玩家实体与战斗系统 ----
     PlayerState player(CombatantFactory::createPlayer(config.playerLevel));
-    Random random;
 
-    DefaultDirectorSystem director;
+    DefaultDirectorSystem director(random);
     director.setConfig(config);
     syncDirector(director, player);
     CombatSystem combatSystem(director, random, SkillCatalog::builtin(),
                               std::cin, std::cout);
 
     // ---- 3. 创建地图生成器 ----
-    RandomMapGenerator generator;
+    RandomMapGenerator generator(random);
 
     // ---- 4. 生成并展示多层地图 ----
     // 地图不设层数上限，玩家可以一直向下探索，直到输入 Q 退出
@@ -133,7 +183,7 @@ int main() {
             // 清屏
             clearScreen();
 
-            printHeader();
+            printHeader(random.getSeed());
             printGameInfo(config, player, currentFloor, currentRoomId);
             
             // 渲染地图（传入迷雾状态）
