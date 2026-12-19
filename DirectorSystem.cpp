@@ -6,11 +6,12 @@
 // ============================================
 
 #include "DirectorSystem.h"
-#include <cstdlib>
+#include "Random.h"
 #include <algorithm>
 
-DefaultDirectorSystem::DefaultDirectorSystem()
-    : playerHp(100), playerMaxHp(100), playerLevel(1), playerGold(0) {}
+DefaultDirectorSystem::DefaultDirectorSystem(Random& randomSource)
+    : random(randomSource),
+      playerHp(100), playerMaxHp(100), playerLevel(1), playerGold(0) {}
 
 void DefaultDirectorSystem::setConfig(const GameConfig& cfg) {
     config = cfg;
@@ -18,8 +19,7 @@ void DefaultDirectorSystem::setConfig(const GameConfig& cfg) {
 
 // 内部工具：带范围的随机数
 int DefaultDirectorSystem::randomInt(int min, int max) const {
-    if (min >= max) return min;
-    return min + (rand() % (max - min + 1));
+    return random.nextInt(min, max);
 }
 
 // 计算玩家生命值比例 (0.0 ~ 1.0)
