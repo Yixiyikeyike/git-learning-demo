@@ -2,6 +2,8 @@
 #include "GameConfig.h"
 #include <string>
 
+class Random;
+
 // ============================================
 // 导演系统抽象接口
 // 所有需要"伪随机"的模块都通过此接口获取数值
@@ -37,6 +39,7 @@ public:
 // ============================================
 class DefaultDirectorSystem : public IDirectoSystem {
 private:
+    Random& random;
     GameConfig config;
     int playerHp;
     int playerMaxHp;
@@ -47,7 +50,7 @@ private:
     float getHpRatio() const;
 
 public:
-    DefaultDirectorSystem();
+    explicit DefaultDirectorSystem(Random& randomSource);
     void setConfig(const GameConfig& cfg);
 
     int getRoomCount(int floorLevel) const override;
