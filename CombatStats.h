@@ -78,6 +78,16 @@ struct CombatPanel {
     int magicAttack = 0;
 };
 
+// 状态效果对战斗面板的修正（正数增强，负数削弱）
+struct StatModifier {
+    int maxHp = 0;
+    int maxMp = 0;
+    int armor = 0;
+    int magicResistance = 0;
+    int attack = 0;
+    int magicAttack = 0;
+};
+
 // 等级 -> 基础属性的成长公式
 class IAttributeGrowth {
 public:

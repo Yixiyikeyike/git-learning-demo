@@ -244,6 +244,16 @@ void CombatSystem::printBattleStatus(const Battle& battle,
         } else if (battle.isGuarding(*actor)) {
             out << "  [防御]";
         }
+
+        const std::vector<std::string> statusNames = actor->getStatusNames();
+        if (!statusNames.empty()) {
+            out << "  [状态: ";
+            for (std::size_t i = 0; i < statusNames.size(); ++i) {
+                if (i > 0) out << "、";
+                out << statusNames[i];
+            }
+            out << "]";
+        }
         out << "\n";
     }
 

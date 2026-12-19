@@ -1,5 +1,6 @@
 #pragma once
 #include "CombatStats.h"
+#include "StatusEffect.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -56,6 +57,12 @@ public:
     bool knowsSkill(const std::string& skillId) const;
     const std::vector<std::string>& getSkillIds() const { return skillIds; }
 
+    // 状态（buff/debuff）管理
+    bool addStatus(std::unique_ptr<StatusEffect> status);
+    bool removeStatus(const std::string& statusId);
+    bool hasStatus(const std::string& statusId) const;
+    std::vector<std::string> getStatusNames() const;
+
 private:
     void recalculateStats(bool restore);
 
@@ -71,4 +78,5 @@ private:
     std::unique_ptr<IAttributeGrowth> growth;
     std::unique_ptr<IDerivedStatCalculator> statCalculator;
     std::vector<std::string> skillIds;
+    std::vector<std::unique_ptr<StatusEffect>> statuses;
 };
